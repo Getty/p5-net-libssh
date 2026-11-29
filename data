@@ -1,0 +1,23 @@
+---
+class: standard
+completed: 2026-11-29T15:23:38Z
+created: 2026-11-29T14:23:10Z
+id: 21
+priority: high
+started: 2026-11-29T15:23:38Z
+status: done
+tags:
+- windows
+- test
+title: 't/11-threads.t fails on Windows: child code on the command line, CRLF over
+  a binary pipe'
+updated: 2026-11-29T15:23:38Z
+---
+
+machoke (Strawberry 5.42.3.1, Net-LibSSH now links): t/11-threads.t subtests 5-7 fail, "syntax error at -e line 1, at EOF", status 65280, empty output.
+
+run_perl hands the code to the child with -e through a list-form pipe open. On Windows perl joins the list into one command line, and the double quotes inside the code break it up there. The child prints text (CRLF on Windows) into a pipe the parent reads in binary mode.
+
+Fix: the code goes to the child in a temp script file; the parent reads the pipe with :crlf. Linux reproduction of the CRLF half: PERLIO=:unix:crlf for the child only.
+
+2026-11-29 15:23 Proof: bin/smoke --remote, machoke Strawberry 5.42.3.1: t/11-threads.t ok, Net-LibSSH PASS (commit 95e4c86).
