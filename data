@@ -1,0 +1,20 @@
+---
+class: standard
+completed: 2026-11-29T15:23:53Z
+created: 2026-11-29T14:23:45Z
+id: 22
+priority: medium
+started: 2026-11-29T15:23:53Z
+status: done
+tags:
+- perl58
+- test
+title: Test suite needs perl 5.10, the dist declares no minimum
+updated: 2026-11-29T15:23:53Z
+---
+
+machamp perl 5.8.9 (--recommends, deps installed): every test that loads t/lib/TestSSHD.pm or t/lib/FakeSSHD.pm dies at compile time (defined-or //), t/11 too; 30-odd uses across t/. lib/ itself has none. The dist declares no minimum perl, so 5.8 smokers run it. CPAN Testers report Net-LibSSH 0.005 only from 5.10 on.
+
+Fix: requires perl 5.010 in the cpanfile, as Rex-Rancher and Net-Async-Kubernetes declare theirs.
+
+2026-11-29 15:23 Proof: bin/smoke --remote, machamp picks perl-5.10.1 as the oldest perl: PASS (commit 9a2d888).
