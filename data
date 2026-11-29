@@ -1,0 +1,30 @@
+---
+class: standard
+completed: 2026-11-29T14:26:30Z
+created: 2026-11-29T11:30:22Z
+id: 20
+priority: high
+started: 2026-11-29T14:26:30Z
+status: done
+tags:
+- windows
+- bug
+- build
+title: 'Windows: LibSSH.xs does not compile, sftp.h redeclares uid_t and gid_t'
+updated: 2026-11-29T14:26:30Z
+---
+
+machoke, Strawberry 5.42.3.1, with the share-installed libssh 0.12.2 from Alien::libssh:
+
+    libssh/sftp.h:50: error: conflicting types for uid_t; have uint32_t
+    perl/lib/CORE/win32.h:373: note: previous declaration ... long int
+
+sftp.h typedefs uid_t/gid_t on _WIN32 unless they are macros. LibSSH.xs defines both as macros naming themselves around the include, so perl's long types stay (32 bits on Windows, same layout); stat() casts the ids to uint32_t so ids from 2**31 up stay unsigned.
+
+Checked with x86_64-w64-mingw32-gcc against the libssh 0.12 headers: the conflict without the guard, a clean compile with it. Link and tests on Windows: machoke rerun.
+
+2026-11-29 11:30 Committed f99baac; Linux suite green (253 tests); machoke rerun pending.
+
+2026-11-29 12:55 Compile fixed (f99baac); link then failed with undefined __imp_ssh_*: Alien::libssh share build lacked LIBSSH_STATIC (p5-alien-libssh k5, 7731f7a). Floor raised to Alien::libssh 0.004 in e64afa1. Windows proof: machoke rerun of alien + Net-LibSSH + Rex-LibSSH.
+
+2026-11-29 14:26 machoke 5.42.3.1: LibSSH.xs compiles and links (with Alien::libssh 0.004), t/00-load and t/01-session pass. The remaining t/11 failure is k21.
