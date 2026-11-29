@@ -1,6 +1,8 @@
 Revision history for Net-LibSSH
 
 {{$NEXT}}
+  - The tests against a local sshd skip for a user whose login shell runs no
+    commands (nologin, false): sshd runs every command through that shell
   - error() is undef after a connect() that worked, also when libssh still
     holds the text of an earlier failure, such as a rejected option()
   - The test fake server links with -pthread, so t/12 and t/13 build against
