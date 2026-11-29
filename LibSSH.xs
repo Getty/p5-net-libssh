@@ -51,6 +51,13 @@ typedef struct {
        zero Newxz leaves behind means strict -- the secure default, and
        libssh's own. Only option('strict_hostkeycheck') writes it. */
     int                hostkey_check_disabled;
+    /* What ssh_get_error() held when connect() succeeded. libssh never
+       clears its error text on success, so a message left by an earlier
+       failed option() -- or one a distribution's libssh raises inside
+       ssh_connect() -- would be reported by error() after a connect() that
+       worked. error() leaves that one text out; any other text, from a later
+       failure, is reported as before. libssh's buffer is 1024 bytes. */
+    char               stale_error[1024];
 } NLSS_Session;
 
 typedef struct {
@@ -359,6 +366,11 @@ connect(self)
                 RETVAL = 0;
             }
         }
+        if (RETVAL) {
+            const char *left = ssh_get_error(self->session);
+            if (left)
+                strncpy(self->stale_error, left, sizeof(self->stale_error) - 1);
+        }
     } else {
         RETVAL = 0;
     }
@@ -377,6 +389,9 @@ error(self)
   CODE:
     const char *msg = self->own_error ? self->own_error
                                       : ssh_get_error(self->session);
+    if (msg && !self->own_error && self->stale_error[0]
+        && strcmp(msg, self->stale_error) == 0)
+        msg = NULL;
     RETVAL = (msg && *msg) ? newSVpv(msg, 0) : undef;
   OUTPUT:
     RETVAL

@@ -1,6 +1,15 @@
 Revision history for Net-LibSSH
 
 {{$NEXT}}
+  - error() is undef after a connect() that worked, also when libssh still
+    holds the text of an earlier failure, such as a rejected option()
+  - The test fake server links with -pthread, so t/12 and t/13 build against
+    the static libssh on systems whose libc has no pthread_create (glibc
+    before 2.34, FreeBSD, MidnightBSD, OpenBSD)
+  - t/13 asks again, later each time, when libssh reports the hang-up instead
+    of the method that found no match, and skips the assertions that need a
+    refused default proposal where the linked libssh connects anyway because
+    its defaults follow a system crypto policy
 
 0.005     2026-11-26 04:01:17Z
   - Fix segfault when a thread is created while a session, channel or SFTP
