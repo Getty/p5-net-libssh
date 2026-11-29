@@ -1,7 +1,7 @@
-requires 'Alien::libssh' => '0.003';
+requires 'Alien::libssh' => '0.004';
 
 on configure => sub {
-  requires 'Alien::libssh' => '0.003';
+  requires 'Alien::libssh' => '0.004';
 };
 
 on test => sub {
