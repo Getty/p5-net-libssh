@@ -5,6 +5,9 @@ Revision history for Net-LibSSH
     with perl's uid_t and gid_t, and stat() reads the ids as the unsigned
     32-bit values the SFTP protocol carries
   - Requires Alien::libssh 0.004, whose static libssh links on Windows
+  - t/11-threads.t passes on Windows: the child perl gets its code as a
+    script file, and the test reads the child's output as text
+  - Requires perl 5.10, which the test suite is written for
   - The tests against a local sshd skip for a user whose login shell runs no
     commands (nologin, false): sshd runs every command through that shell
   - error() is undef after a connect() that worked, also when libssh still

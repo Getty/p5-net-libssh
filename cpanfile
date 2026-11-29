@@ -1,3 +1,4 @@
+requires 'perl', '5.010';
 requires 'Alien::libssh' => '0.004';
 
 on configure => sub {
