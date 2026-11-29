@@ -1,6 +1,9 @@
 Revision history for Net-LibSSH
 
 {{$NEXT}}
+  - Builds on Windows with Strawberry Perl: LibSSH.xs takes libssh's sftp.h
+    with perl's uid_t and gid_t, and stat() reads the ids as the unsigned
+    32-bit values the SFTP protocol carries
   - The tests against a local sshd skip for a user whose login shell runs no
     commands (nologin, false): sshd runs every command through that shell
   - error() is undef after a connect() that worked, also when libssh still

@@ -6,7 +6,18 @@
 #include "ppport.h"
 
 #include <libssh/libssh.h>
+/* perl's win32.h typedefs uid_t and gid_t as long; libssh's sftp.h typedefs
+   them again as uint32_t on Windows unless they are macros. Both are 32 bits
+   there, so libssh's structs and calls keep their layout with perl's. */
+#ifdef WIN32
+#  define uid_t uid_t
+#  define gid_t gid_t
+#endif
 #include <libssh/sftp.h>
+#ifdef WIN32
+#  undef uid_t
+#  undef gid_t
+#endif
 
 #define undef &PL_sv_undef
 
@@ -703,8 +714,10 @@ stat(self, path)
     HV *h = newHV();
     hv_stores(h, "name",  newSVpv(attr->name ? attr->name : path, 0));
     hv_stores(h, "size",  newSVuv(attr->size));
-    hv_stores(h, "uid",   newSVuv(attr->uid));
-    hv_stores(h, "gid",   newSVuv(attr->gid));
+    /* uint32_t on the wire and in libssh; perl's uid_t is a signed long on
+       Windows (see the includes), so the cast keeps ids from 2**31 up. */
+    hv_stores(h, "uid",   newSVuv((uint32_t)attr->uid));
+    hv_stores(h, "gid",   newSVuv((uint32_t)attr->gid));
     hv_stores(h, "mode",  newSVuv(attr->permissions));
     hv_stores(h, "atime", newSVuv(attr->atime64 ? attr->atime64 : attr->atime));
     hv_stores(h, "mtime", newSVuv(attr->mtime64 ? attr->mtime64 : attr->mtime));
