@@ -1,0 +1,21 @@
+---
+class: standard
+completed: 2026-11-29T09:29:48Z
+created: 2026-11-29T09:25:30Z
+id: 19
+priority: high
+started: 2026-11-29T09:29:48Z
+status: done
+tags:
+- tests
+title: sshd tests fail for a user whose login shell is nologin
+updated: 2026-11-29T09:29:48Z
+---
+
+TestSSHD starts a real OpenSSH sshd as the current user. sshd runs every command through that user's login shell from the passwd entry; a system account whose shell is nologin or false (a smoker run as a service user) gets "This account is currently not available." for every command, and every integration test fails.
+
+Seen on the HQ pre-release smoker, which runs as such an account: all sshd tests fail on perl 5.44.
+
+Done: TestSSHD->start returns undef (tests skip) when the login shell cannot run a command, and notes why.
+
+2026-11-29 09:29 Fixed in fb18df7. With a simulated nologin shell the sshd tests skip with a note; with a real shell the full suite runs green. The remote smoke on the HQ pre-release smoker shows it end to end.
