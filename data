@@ -1,0 +1,20 @@
+---
+class: standard
+completed: 2026-11-29T06:34:21Z
+created: 2026-11-29T05:32:11Z
+id: 18
+priority: high
+started: 2026-11-29T06:34:21Z
+status: done
+tags:
+- tests
+- portability
+- cpantesters
+title: 'CPAN Testers FAILs of 0.005: fake-sshd link on BSD, t/13 race, error() and
+  options on libssh 0.10'
+updated: 2026-11-29T06:34:52Z
+---
+
+About 110 PASS, 36 FAIL for 0.005. Three patterns: (A) BSD: t/12 and t/13 link t/lib/fake-sshd.c against the static libssh.a without -pthread (undefined pthread_create), e.g. report ce47c65a-e950-11f1-addd-9ae61971c7ed. (B) Linux: t/13 gets "Socket error: No such file or directory" instead of the algorithm refusal, timing, e.g. 5ca999e0-e952-11f1-991a-a1cfa165ee6c. (C) Rocky 9, presumably system libssh 0.10: error() not empty after a successful connect (t/09 test 16, t/10 test 3), t/13 "Unknown ssh option 52", e.g. 671b8cb8-eb13-11f1-9b8d-8ff66d8775ea. Also the first real run of the exit_status branch below libssh 0.11 (t/14). Worked by a hub-dispatched net-libssh-worker in the main tree, reproduced in Docker (bullseye for A, libssh 0.10 package for C). Done: each FAIL assigned to a pattern, red proof, fix in lib/XS or a portable test, prove -lr green, Changes entry.
+
+2026-11-29 06:34 Erledigt in 8761464: error() lässt den bei erfolgreichem connect() stehenden libssh-Text weg (t/15, rot gegen 0.005); fake-sshd linkt mit -pthread (glibc < 2.34, BSD); t/13 fragt bei Socket-Fehler bis zu 20-mal nach und überspringt die Ablehnungsprüfungen, wo ein libssh mit Krypto-Policy trotzdem verbindet. Vorschlag für Alien::libssh: -lpthread in libs/libs_static.
