@@ -1,0 +1,39 @@
+---
+claimed_at: 2026-12-04T09:37:01Z
+claimed_by: ct-1204
+class: standard
+completed: 2026-12-04T09:37:01Z
+created: 2026-12-04T08:44:40Z
+id: 23
+priority: high
+started: 2026-12-04T09:37:01Z
+status: done
+tags:
+- cpantesters
+- tests
+title: '0.006 CPAN Testers: t/13 host key on RHEL 9, t/12 read timing'
+updated: 2026-12-04T09:37:01Z
+---
+
+Net::LibSSH 0.006 on CPAN Testers (2026-12-04): 6 FAIL, 94 PASS. Two causes.
+
+1. t/13-algorithm-options.t, case "host key" (5 reports, one smoker on Rocky Linux / RHEL 9 hosts, el9 kernels, perl 5.12 to 5.40): with hostkeys => 'ssh-rsa' set, connect() still fails with "Socket error: disconnected" ("connect() succeeds once the legacy algorithm is enabled explicitly"). Likely cause, to be confirmed: the system crypto policy of RHEL 9 disables SHA-1 signatures in OpenSSL, and ssh-rsa signs with RSA/SHA-1, so neither the fake server nor the client can make or check that signature, whatever libssh is told. Reproduce it in a rockylinux:9 container (docker run --rm), with Alien::libssh built there. Then the test checks that precondition and skips exactly that assertion with the reason where the platform refuses SHA-1 signatures; if the module itself is at fault (error text, option handling), the fix goes into lib.
+2. t/12-shell-dialog.t (1 report, Debian 11, perl 5.38.0): "and the answer arrives on a later read" got '' and the following "read_timeout(0) returns data that has arrived" got both answers together: the answer came later than the test waited. The test waits for the answer instead of a fixed window, and still checks the same behaviour.
+
+Sample reports (GUID): 6eca8f8c-ee2d-11f1-b648-5a3e6e8775ea (1), a975a88a-eed0-11f1-a22f-a13b28f17683 (2).
+
+Done: 1 reproduced in a container, then skipped with the reason only where the platform refuses (or fixed in lib); 2 no longer depends on timing (run it repeatedly with prove -j4, no artificial load); full suite green.
+
+2026-12-04 08:50 WIP: worktree ct-1204 from local main 44c2ba2. Read all 6 FAIL reports. Cause 1: all five el9 reports fail, no el9 PASS among the 100 reports of 0.006; rockylinux:9 container reproduction running. Cause 2: t/12 'slow' waits 0.3+6 s for an answer the fake server sends after 2 s; looking at whether that can be more than timing.
+
+2026-12-04 08:54 WIP cause 2 (t/12): libssh 0.12.2 flushes ssh_channel_write() synchronously on both sides (ssh_blocking_flush at the end of channel_write_common), so nothing sits in a buffer: the late answer is delivery/scheduling, as the card says. Change: read_until() waits up to 60 s ($ANSWER_WITHIN) instead of 5/6 s, and the read_timeout(0) poll loop too; a wait that sees the answer still ends at once. The two empty reads keep relying on the server's sleep(2). Evidence without load: a throwaway copy that SIGSTOPs the fake server for 7 s after write('slow') fails the OLD test at 18/19 exactly like a975a88a (got '' then the late answer in the poll), the NEW one passes. Repeated prove -j4 runs still to do.
+
+2026-12-04 09:07 Cause 1 reproduced in rockylinux:9 (docker run --rm; crypto policy DEFAULT, OpenSSL 3.5.9, Alien::libssh 0.004 share build = libssh 0.12.2, no system libssh): t/13 fails test 4 'host key' exactly like the reports (Socket error: disconnected, 120 s from the 20 retries). Confirmed: 'openssl dgst -sha1 -sign' is refused there (invalid digest), SHA-256 signs; the fake server with --hostkeys=ssh-rsa says 'server: handshake failed: Could not sign the session id' (libssh's message when the host key signature fails), and the same RSA key with rsa-sha2-256 connects. So the negotiation does reach ssh-rsa (the option works); the platform cannot make the RSA/SHA-1 signature. Not a module fault: the error text is libssh's report of the server's hang-up, the client cannot know more. Next: skip exactly that assertion where the server reports it could not sign; check the client side and the DEFAULT:SHA1 policy in the container.
+
+2026-12-04 09:19 Cause 1 confirmed on both sides (rockylinux:9): with the server allowed SHA-1 via OPENSSL_CONF (rh-allow-sha1-signatures = yes) and the client under DEFAULT, connect fails with 'Failed to verify server hostkey signature'. Under DEFAULT:SHA1 the OLD t/13 passes. Fix (test only, no lib fault): t/lib/FakeSSHD.pm gains handshake_failure() (waits for the server's 'handshake failed:' line); t/13 attempt() asks the server when the client saw only the hang-up and stops retrying on 'Could not sign'; the host key case carries signature => 'RSA/SHA-1' and skips exactly the connect-succeeds assertion, with the server's words, where the server could not sign. Container: NEW t/13 under DEFAULT = ok 5 # skip this platform refuses RSA/SHA-1 signatures ... 'Could not sign the session id' (9 s instead of 120 s); under DEFAULT:SHA1 = ok 5 - connect() succeeds ...; NEW full suite under DEFAULT as non-root: Files=18 Tests=253 PASS, integration files ran.
+
+2026-12-04 09:27 Also found: the 'Legacy algorithms' POD in lib/Net/LibSSH.pm shows hostkeys => 'ssh-rsa' for old switches, but on RHEL 9 and its rebuilds with the default crypto policy the client itself refuses to verify an RSA/SHA-1 host key signature (measured in rockylinux:9: 'Failed to verify server hostkey signature' against a server that may sign SHA-1). There the option alone does not reach an ssh-rsa-only device; the system policy has to allow SHA-1 (e.g. update-crypto-policies --set DEFAULT:SHA1). A POD sentence for net-libssh-doc-writer, if wanted; not changed here.
+
+2026-12-04 09:29 Committed on branch ct-1204 (local, not pushed): cause 1 = baa96b3 't/13 skips the ssh-rsa connect where SHA-1 signatures are refused (k23)' (t/13-algorithm-options.t, t/lib/FakeSSHD.pm); cause 2 = ab2ada0 't/12 waits for the slow answer instead of a 6-second window (k23)' (t/12-shell-dialog.t). No Changes entry: test-only. Red before: OLD t/13 fails test 4 in rockylinux:9 under DEFAULT (run 1); OLD t/12 fails 18/19 like a975a88a with the fake server SIGSTOPped 7 s after write('slow'), NEW passes. Final verification: prove -lr t/ on the host (Debian, nice -n 19, load ~60): Files=16 Tests=253 PASS, no file skipped, sshd integration files ran; prove -j4 -lr t/ 5x in a row: 5x PASS (253); NEW suite in rockylinux:9 under DEFAULT as non-root: Files=18 Tests=253 PASS. Release-manager re-ran the suite before committing: PASS.
+
+2026-12-04 09:32 POD added at the coordinator's request (the 'Also found' above, done in the net-libssh-doc-writer role): f9ec932 'Say that ssh-rsa on RHEL 9 needs a crypto policy allowing SHA-1 (k23)', lib/Net/LibSSH.pm, one paragraph in 'Legacy algorithms' (connect returns 0, error 'Failed to verify server hostkey signature', allow SHA-1 e.g. via update-crypto-policies --set DEFAULT:SHA1; every statement as measured in rockylinux:9). No Changes entry: the earlier doc-only commits added none. Checked: dzil build, podchecker on the built copy 'pod syntax OK', lines <= 77 cols; suite before commit Files=16 Tests=253 PASS. Branch ct-1204 now: baa96b3, ab2ada0, f9ec932 on main 44c2ba2.
