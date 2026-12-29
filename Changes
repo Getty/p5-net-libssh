@@ -1,6 +1,6 @@
 Revision history for Net-LibSSH
 
-{{$NEXT}}
+0.007     2026-12-29 22:15:44Z
   - The "Legacy algorithms" POD says that on RHEL 9 and its rebuilds the
     default crypto policy refuses the RSA/SHA-1 host key signature that
     ssh-rsa needs, so connect() returns 0, and how to allow it
